@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Jogo da Memória Legislativo</title>
+<style>
+  :root{
+    --bg:#f4f1ea; --surface:#ffffff; --surface2:#eceadf;
+    --ink:#23241f; --muted:#6b6a62; --line:#d8d5c8;
+    --azul:#1f4e79; --azul-bg:#e6f1fb; --azul-ink:#0c447c;
+    --verde-bg:#e2efda; --verde-ink:#27500a;
+    --radius:14px; --radius-sm:10px;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; padding:0; }
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    background:var(--bg); color:var(--ink);
+    padding:16px; max-width:920px; margin:0 auto;
+  }
+  h1{ font-size:24px; font-weight:600; margin:4px 0 2px; color:var(--azul); }
+  .sub{ font-size:14px; color:var(--muted); margin:0 0 18px; }
+
+  button{
+    font-family:inherit; font-size:15px; border:1.5px solid var(--line);
+    background:var(--surface); color:var(--ink); border-radius:var(--radius-sm);
+    padding:9px 16px; cursor:pointer; transition:transform .1s ease, background .15s ease;
+  }
+  button:hover{ background:var(--surface2); }
+  button:active{ transform:scale(0.97); }
+  .btn-primary{ background:var(--azul); color:#fff; border-color:var(--azul); }
+  .btn-primary:hover{ background:#163a5c; }
+
+  /* ---- Tela inicial ---- */
+  .setup{
+    background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+    padding:22px; max-width:460px; margin:10px auto 0;
+  }
+  .setup h2{ font-size:18px; font-weight:600; margin:0 0 16px; }
+  .modepick{ display:flex; gap:10px; margin-bottom:18px; }
+  .modepick button{ flex:1; }
+  .modepick button.sel{ border-color:var(--azul); background:var(--azul-bg); color:var(--azul-ink); }
+  .field{ margin-bottom:14px; }
+  .field label{ display:block; font-size:13px; color:var(--muted); margin-bottom:5px; }
+  .field input{
+    width:100%; font-family:inherit; font-size:16px; padding:10px 12px;
+    border:1.5px solid var(--line); border-radius:var(--radius-sm); background:var(--surface);
+  }
+  .field input:focus{ outline:none; border-color:var(--azul); }
+  #p2field{ display:none; }
+  .start-row{ margin-top:6px; }
+  .start-row button{ width:100%; }
+
+  /* ---- HUD ---- */
+  .topbar{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px; }
+  .hud{ display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+  .stat{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-sm); padding:8px 14px; min-width:96px; }
+  .stat .lbl{ font-size:12px; color:var(--muted); }
+  .stat .val{ font-size:20px; font-weight:600; }
+  .scorewrap{ display:flex; gap:10px; flex:1; min-width:220px; }
+  .scorewrap .stat{ flex:1; }
+  .stat.active{ border-color:var(--azul); background:var(--azul-bg); }
+
+  .turn{ background:var(--azul-bg); color:var(--azul-ink); border-radius:var(--radius-sm); padding:9px 14px; margin-bottom:14px; font-size:15px; font-weight:600; }
+  .win{ background:var(--verde-bg); color:var(--verde-ink); border-radius:var(--radius); padding:14px 16px; margin-bottom:14px; font-size:15px; }
+  .win b{ font-weight:700; }
+
+  /* ---- Tabuleiro ---- */
+  .board{ display:grid; grid-template-columns:repeat(auto-fit, minmax(118px, 1fr)); gap:8px; }
+  .card{
+    position:relative; min-height:94px; border:1px solid var(--line); border-radius:var(--radius);
+    background:var(--surface2); cursor:pointer; padding:8px; display:flex; align-items:center;
+    justify-content:center; text-align:center; font-family:inherit; transition:transform .1s ease;
+  }
+  .card .fd{ font-size:30px; color:#b8b5a6; line-height:1; }
+  .card .fu{ display:none; font-size:13px; line-height:1.32; font-weight:600; }
+  .card.up, .card.matched{ cursor:default; }
+  .card.matched{ opacity:0.5; }
+
+  /* paletas dos pares */
+  .pc0{ background:#eeedfe; color:#3c3489; border-color:#cecbf6; }
+  .pc1{ background:#e1f5ee; color:#085041; border-color:#9fe1cb; }
+  .pc2{ background:#faece7; color:#712b13; border-color:#f5c4b3; }
+  .pc3{ background:#fbeaf0; color:#72243e; border-color:#f4c0d1; }
+  .pc4{ background:#e6f1fb; color:#0c447c; border-color:#b5d4f4; }
+  .pc5{ background:#eaf3de; color:#27500a; border-color:#c0dd97; }
+  .pc6{ background:#faeeda; color:#633806; border-color:#fac775; }
+  .pc7{ background:#f1efe8; color:#2c2c2a; border-color:#d3d1c7; }
+
+  .hidden{ display:none !important; }
+</style>
+</head>
+<body>
+
+<h1>Jogo da Memória Legislativo</h1>
+<p class="sub">Estrutura do texto legislativo, hierarquia das leis e língua portuguesa</p>
+
+<!-- TELA INICIAL -->
+<div id="setup" class="setup">
+  <h2>Quem vai jogar?</h2>
+  <div class="modepick">
+    <button id="pick1" class="sel">1 jogador</button>
+    <button id="pick2">2 jogadores</button>
+  </div>
+  <div class="field" id="p1field">
+    <label for="name1">Nome do jogador 1</label>
+    <input id="name1" type="text" maxlength="20" placeholder="Digite o nome" autocomplete="off">
+  </div>
+  <div class="field" id="p2field">
+    <label for="name2">Nome do jogador 2</label>
+    <input id="name2" type="text" maxlength="20" placeholder="Digite o nome" autocomplete="off">
+  </div>
+  <div class="start-row">
+    <button id="start" class="btn-primary">Começar a jogar</button>
+  </div>
+</div>
+
+<!-- TELA DE JOGO -->
+<div id="game" class="hidden">
+  <div class="topbar">
+    <button id="btn-back">Trocar jogadores</button>
+    <button id="btn-reset" style="margin-left:auto;">Reiniciar partida</button>
+  </div>
+
+  <div class="hud">
+    <div class="stat">
+      <div class="lbl">Pares achados</div>
+      <div class="val" id="stat-pairs">0 / 20</div>
+    </div>
+    <div class="stat" id="moves-stat">
+      <div class="lbl">Jogadas</div>
+      <div class="val" id="stat-moves">0</div>
+    </div>
+    <div class="scorewrap hidden" id="score-wrap">
+      <div class="stat" id="p1card">
+        <div class="lbl" id="p1name">Jogador 1</div>
+        <div class="val" id="p1score">0</div>
+      </div>
+      <div class="stat" id="p2card">
+        <div class="lbl" id="p2name">Jogador 2</div>
+        <div class="val" id="p2score">0</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="turn hidden" id="turn">Vez de</div>
+  <div class="win hidden" id="win"><b>Fim de jogo!</b> <span id="win-text"></span></div>
+
+  <div class="board" id="board"></div>
+</div>
+
+<script>
+(function(){
+  var PAIRS = [
+    ["Artigo", "Art. 5\u00ba"],
+    ["Par\u00e1grafo", "\u00a7"],
+    ["Inciso", "I, II, III"],
+    ["Al\u00ednea", "a) b) c)"],
+    ["Item", "1, 2, 3"],
+    ["Caput", "Cabe\u00e7a do artigo"],
+    ["Par\u00e1grafo \u00fanico", "Tem o s\u00edmbolo de um \u00a7"],
+    ["Constitui\u00e7\u00e3o", "A lei maior"],
+    ["Lei Org\u00e2nica", "Base do munic\u00edpio"],
+    ["Luis Loro", "Um belo professor"],
+    ["Vou a Igrejinha", "Vou a, volto de, crase pra qu\u00ea?"],
+    ["Messi deu belos passes e assist\u00eancias", "Adjetivo anteposto"],
+    ["Emenda constitucional", "Muda a constitui\u00e7\u00e3o"],
+    ["Decreto", "Ato do dia a dia do prefeito/presidente"],
+    ["Impessoalidade", "Lei n\u00e3o pode conter opini\u00f5es"],
+    ["Objetividade", "Reda\u00e7\u00e3o de lei deve ser direta"],
+    ["Clareza", "Lei deve ser compreens\u00edvel"],
+    ["Bastantes", "Apenas se for cont\u00e1vel"],
+    ["Cara a cara", "Sem crase entre palavras iguais"],
+    ["Vou \u00e0 biblioteca", "Vou a, volta da, crase h\u00e1"]
+  ];
+
+  // ----- elementos -----
+  var setupEl = document.getElementById("setup");
+  var gameEl  = document.getElementById("game");
+  var pick1 = document.getElementById("pick1");
+  var pick2 = document.getElementById("pick2");
+  var p1field = document.getElementById("p1field");
+  var p2field = document.getElementById("p2field");
+  var name1 = document.getElementById("name1");
+  var name2 = document.getElementById("name2");
+  var startBtn = document.getElementById("start");
+
+  var board = document.getElementById("board");
+  var statPairs = document.getElementById("stat-pairs");
+  var statMoves = document.getElementById("stat-moves");
+  var movesStat = document.getElementById("moves-stat");
+  var scoreWrap = document.getElementById("score-wrap");
+  var turnBox = document.getElementById("turn");
+  var winBox = document.getElementById("win");
+  var winText = document.getElementById("win-text");
+  var p1card = document.getElementById("p1card");
+  var p2card = document.getElementById("p2card");
+  var p1nameEl = document.getElementById("p1name");
+  var p2nameEl = document.getElementById("p2name");
+  var p1score = document.getElementById("p1score");
+  var p2score = document.getElementById("p2score");
+
+  // ----- estado -----
+  var mode = 1;
+  var names = {1:"Jogador 1", 2:"Jogador 2"};
+  var cards=[], first=null, second=null, lock=false;
+  var matched=0, moves=0, current=1, scores={1:0,2:0};
+
+  // ----- tela inicial -----
+  function setPick(m){
+    mode = m;
+    pick1.classList.toggle("sel", m===1);
+    pick2.classList.toggle("sel", m===2);
+    p2field.style.display = m===2 ? "block" : "none";
+  }
+  pick1.addEventListener("click", function(){ setPick(1); });
+  pick2.addEventListener("click", function(){ setPick(2); });
+
+  startBtn.addEventListener("click", function(){
+    var n1 = (name1.value || "").trim();
+    var n2 = (name2.value || "").trim();
+    names[1] = n1 || "Jogador 1";
+    names[2] = n2 || "Jogador 2";
+    setupEl.classList.add("hidden");
+    gameEl.classList.remove("hidden");
+    build();
+  });
+
+  // permite Enter para começar
+  [name1, name2].forEach(function(inp){
+    inp.addEventListener("keydown", function(e){
+      if(e.key === "Enter"){ startBtn.click(); }
+    });
+  });
+
+  document.getElementById("btn-back").addEventListener("click", function(){
+    gameEl.classList.add("hidden");
+    setupEl.classList.remove("hidden");
+  });
+
+  // ----- utilidades -----
+  function shuffle(a){
+    for(var i=a.length-1;i>0;i--){
+      var j=Math.floor(Math.random()*(i+1));
+      var t=a[i]; a[i]=a[j]; a[j]=t;
+    }
+    return a;
+  }
+
+  function updateTurnUI(){
+    if(mode===2){
+      turnBox.classList.remove("hidden");
+      turnBox.textContent = "Vez de " + names[current];
+      p1card.classList.toggle("active", current===1);
+      p2card.classList.toggle("active", current===2);
+    } else {
+      turnBox.classList.add("hidden");
+    }
+  }
+
+  function build(){
+    board.innerHTML="";
+    cards=[]; first=null; second=null; lock=false;
+    matched=0; moves=0; current=1; scores={1:0,2:0};
+    statPairs.textContent="0 / 20";
+    statMoves.textContent="0";
+    p1score.textContent="0"; p2score.textContent="0";
+    winBox.classList.add("hidden");
+
+    if(mode===2){
+      scoreWrap.classList.remove("hidden");
+      movesStat.classList.add("hidden");
+      p1nameEl.textContent = names[1];
+      p2nameEl.textContent = names[2];
+    } else {
+      scoreWrap.classList.add("hidden");
+      movesStat.classList.remove("hidden");
+    }
+    updateTurnUI();
+
+    var deck=[];
+    PAIRS.forEach(function(pair, idx){
+      deck.push({pid:idx, text:pair[0]});
+      deck.push({pid:idx, text:pair[1]});
+    });
+    shuffle(deck);
+
+    deck.forEach(function(item){
+      var pc = "pc" + (item.pid % 8);
+      var card=document.createElement("button");
+      card.className="card";
+      card.setAttribute("aria-label","Carta virada para baixo");
+      card.dataset.pid=item.pid;
+      card.dataset.state="down";
+      card.dataset.pc=pc;
+
+      var fd=document.createElement("span");
+      fd.className="fd";
+      fd.textContent="\u2696"; // balança da justiça
+
+      var fu=document.createElement("span");
+      fu.className="fu";
+      fu.textContent=item.text;
+
+      card.appendChild(fd);
+      card.appendChild(fu);
+      card.addEventListener("click", function(){ flip(card); });
+      board.appendChild(card);
+      cards.push(card);
+    });
+  }
+
+  function showFace(card, on){
+    var fd=card.querySelector(".fd");
+    var fu=card.querySelector(".fu");
+    if(on){
+      fd.style.display="none";
+      fu.style.display="block";
+      card.classList.add("up");
+      card.classList.add(card.dataset.pc);
+      card.setAttribute("aria-label", fu.textContent);
+    } else {
+      fd.style.display="";
+      fu.style.display="none";
+      card.classList.remove("up");
+      card.classList.remove(card.dataset.pc);
+      card.setAttribute("aria-label","Carta virada para baixo");
+    }
+  }
+
+  function flip(card){
+    if(lock) return;
+    if(card.dataset.state!=="down") return;
+    showFace(card, true);
+    card.dataset.state="up";
+
+    if(!first){ first=card; return; }
+    second=card;
+    moves++;
+    statMoves.textContent=moves;
+
+    if(first.dataset.pid===second.dataset.pid){
+      first.dataset.state="matched";
+      second.dataset.state="matched";
+      first.classList.add("matched");
+      second.classList.add("matched");
+      matched++;
+      statPairs.textContent=matched+" / 20";
+      if(mode===2){
+        scores[current]++;
+        (current===1?p1score:p2score).textContent=scores[current];
+      }
+      first=null; second=null;
+      if(matched===PAIRS.length){ win(); }
+    } else {
+      lock=true;
+      var a=first, b=second;
+      setTimeout(function(){
+        showFace(a, false);
+        showFace(b, false);
+        a.dataset.state="down"; b.dataset.state="down";
+        first=null; second=null; lock=false;
+        if(mode===2){
+          current = current===1 ? 2 : 1;
+          updateTurnUI();
+        }
+      }, 850);
+    }
+  }
+
+  function win(){
+    if(mode===1){
+      winText.textContent = names[1] + " encontrou os 20 pares em " + moves + " jogadas.";
+    } else {
+      var msg;
+      if(scores[1]>scores[2]) msg = names[1] + " venceu por " + scores[1] + " a " + scores[2] + ".";
+      else if(scores[2]>scores[1]) msg = names[2] + " venceu por " + scores[2] + " a " + scores[1] + ".";
+      else msg = "Empate em " + scores[1] + " a " + scores[2] + "!";
+      winText.textContent = msg;
+      turnBox.classList.add("hidden");
+    }
+    winBox.classList.remove("hidden");
+  }
+
+  document.getElementById("btn-reset").addEventListener("click", build);
+
+  setPick(1);
+})();
+</script>
+</body>
+</html>
